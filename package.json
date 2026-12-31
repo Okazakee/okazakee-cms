@@ -48,7 +48,7 @@
     "@types/react-dom": "^19.3.0",
     "happy-dom": "^21.0.4",
     "postcss": "^8.5.35",
-    "supabase": "^2.122.0",
+    "supabase": "^3.8.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vitest": "^4.1.12"
