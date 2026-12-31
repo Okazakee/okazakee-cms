@@ -39,9 +39,11 @@ jobs:
       - name: Build
         run: bun run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-          DOMAIN_URL: ${{ secrets.DOMAIN_URL }}
+          # Dependabot PR runs do not receive Actions secrets. Fall back to
+          # build-time placeholders so dependency PRs can still verify.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_placeholder' }}
+          DOMAIN_URL: ${{ secrets.DOMAIN_URL || 'https://example.com' }}
 
       - name: Typecheck
         run: bunx tsc --noEmit
