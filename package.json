@@ -51,7 +51,7 @@
     "supabase": "^3.8.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "postcss-selector-parser": "^7.1.7"
