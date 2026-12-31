@@ -4,7 +4,7 @@ Next.js 16 standalone CMS for [okazakee.dev](https://okazakee.dev). TypeScript
 throughout, React 19, Supabase for auth/storage/DB, Tailwind CSS 4 for
 styling, Zustand (`cmsStore`, `themeStore`) for client state, and next-intl
 for EN/IT i18n. Routes are served at the ROOT (`/`, `/login`, `/auth/...`)
-with client-side language switching — there is no `/cms` or locale route
+with client-side language switching: there is no `/cms` or locale route
 prefix. The public website lives in a separate repository
 (`Okazakee/okazakee-ws`, public).
 
@@ -83,7 +83,7 @@ src/
   `editor` / `admin` / `superadmin`. `src/utils/cms/roles.ts` is the single
   client-safe vocabulary (`isCmsRole`, `isCmsAdminRole`, `canManageCmsRole`,
   `canAssignCmsRole`); server code imports it and also enforces the DB
-  reality. The hidden navigation is never an authorization mechanism — every
+  reality. The hidden navigation is never an authorization mechanism. Every
   Server Action enforces its role server-side via `getCmsActionContext` /
   `requireAuth` / `requireAdmin` / `requireAllowedPostWriter`.
 - Capability policy: all three roles share editorial collaboration (read,
@@ -91,7 +91,7 @@ src/
   choose any existing profile as author). `admin` and `superadmin` add global
   content, the private request inbox and user management; `superadmin` also
   manages admin targets. No CMS action grants, changes, or removes
-  `superadmin` — bootstrap is one-off SQL by the owner. Admin cannot touch an
+  `superadmin`; bootstrap is one-off SQL by the owner. Admin cannot touch an
   admin peer or a superadmin, dummy authors are editor-only, and profile
   mutation requires an allowlist binding. The full matrix lives in
   README §Roles and permissions.
@@ -103,13 +103,13 @@ src/
   credential, password form or login limiter. GitHub OAuth:
   `/auth/github/start` → Supabase → `/auth/callback`, which finalizes the flow
   in one request boundary (code exchange, allowlist enforcement with sign-out
-  on unauthorized identities, profile sync, canonical `/` redirect) — no
+  on unauthorized identities, profile sync, canonical `/` redirect), with no
   `/auth/ready` hop and no legacy `/cms` path used internally.
 - Email onboarding: `ADD_EMAIL` inserts the allowlist row first, then asks
   Supabase Auth to invite the address. `sendCmsInvitation` reports
   `sent` / `existing-account` / `failed`; the row commit is the action's
   success and `invited_at` is stamped only on `sent`. `sent` means GoTrue
-  accepted the send, not that mail arrived — custom SMTP is the deployment
+  accepted the send, not that mail arrived; custom SMTP is the deployment
   prerequisite. Existing identities (confirmed or not) are never mailed a
   duplicate invite and failures leave the row for an explicit `RESEND_INVITE`.
   `/auth/confirm` is public and accepts either the default invite fragment
@@ -162,8 +162,8 @@ src/
     format/decode/completeness, not safety: the CMS is not a malware/content
     scanner and PDFs are served as inert documents.
 - Image uploads keep animations: the browser canvas preprocessor
-  (`src/utils/imageProcessor.ts`) returns an animated WebP untouched — a
-  canvas round-trip keeps only the first frame — and the server pipeline
+  (`src/utils/imageProcessor.ts`) returns an animated WebP untouched (a
+  canvas round-trip keeps only the first frame), and the server pipeline
   (`processImage` in `src/app/actions/cms/utils/fileHelpers.ts`) resizes it
   frame-by-frame when it exceeds the requested bounds. Static WebP stays
   passthrough (never re-encoded). Detection lives in
@@ -188,7 +188,7 @@ src/
 - Individual Publish and Publish All require confirmation; registered callbacks
   remain raw so Publish All confirms once. User removal confirms identity,
   commits profile deletion before owned-avatar cleanup, and never deletes
-  shared Auth identities from non-public schemas — non-dummy shared identities
+  shared Auth identities from non-public schemas; non-dummy shared identities
   are never deleted from the CMS at all (the allowlist row is the authority).
 
 ## 5. Commands and Workflows
@@ -231,10 +231,10 @@ build → typecheck (build before typecheck: fresh checkouts need `.next/types`)
 - **Blank lines after imports:** 1 blank line before first definition.
 - **Trailing newline:** Always present at EOF.
 - **Trailing whitespace:** Never present (Biome strips it).
-- **Spacing — operators:** `x = 1` (single space around `=`, `+`, `-`, etc.).
-- **Spacing — inside brackets:** `f(x)` not `f( x )`. `{ key: value }` not `{key:value}`.
-- **Spacing — after commas:** `a, b` (single space after comma).
-- **Spacing — colons in types:** `key: Type` (space after colon, no space before).
+- **Spacing: operators:** `x = 1` (single space around `=`, `+`, `-`, etc.).
+- **Spacing: inside brackets:** `f(x)` not `f( x )`. `{ key: value }` not `{key:value}`.
+- **Spacing: after commas:** `a, b` (single space after comma).
+- **Spacing: colons in types:** `key: Type` (space after colon, no space before).
 - **Import block formatting:** One import per line (default Biome behavior with `organizeImports: "on"`).
 - **Line continuation:** Implicit via open bracket/parenthesis (no backslash).
 
@@ -328,7 +328,7 @@ export function canManageCmsRole(actor: CmsRole, target: CmsRole): boolean {
 - **Supabase clients:** Session client (Server Actions / middleware):
   `import { createClient } from '@/utils/supabase/server'` (publishable key,
   cookie-based). Elevated client (service role, bypasses RLS, server-only):
-  `import { getCmsAdminClient } from '@/libs/cms/supabase/admin'` — callers
+  `import { getCmsAdminClient } from '@/libs/cms/supabase/admin'`; callers
   MUST authorize the current user first (`getCmsActionContext` /
   `requireAdmin` / `requireAllowedPostWriter`).
 - **Never use relative imports** for anything outside the immediate sibling directory. Always use `@/` aliases.
@@ -347,7 +347,7 @@ import { useCmsStore } from '@/store/cmsStore';
 
 - **Server actions** use try/catch with `console.error` and return the shared
   `MutationResult` shape (`{ success: false, error }`). A committed DB write
-  is NEVER reported as failed because cross-app revalidation failed — the
+  is NEVER reported as failed because cross-app revalidation failed: the
   outcome goes in the `revalidation` field.
 - **Client components** catch errors from server action calls and display via
   UI state (often `ErrorBanner` component); `revalidationWarning(result)`
@@ -385,16 +385,16 @@ mutation result contract, revalidation signature, auth helpers
 (schema-aware allowlist RPC + role vocabulary), route matching,
 CMS validators (sizes/URLs/storage paths), file-signature/WebP-container
 checks, invitation sending and invite-confirmation flows, and PGlite (WASM
-Postgres) suites that execute migration DDL — role CHECK, last-superadmin
-guard trigger, grants — against a real database. CI runs lint, test, build,
+Postgres) suites that execute migration DDL (role CHECK, last-superadmin
+  guard trigger, grants) against a real database. CI runs lint, test, build,
 then typecheck (build first: fresh checkouts need `.next/types`).
 
 ## 13. Git
 
 ### 13.1 Branch and PR workflow (mandatory)
 
-`main` is the integration branch and must stay releasable. Every change —
-feature, fix, refactor, docs, dependency bump — is made on a dedicated branch
+`main` is the integration branch and must stay releasable. Every change
+  (feature, fix, refactor, docs, dependency bump) is made on a dedicated branch
 and merged through a pull request.
 
 **Two owner gates.** Nothing opens or merges on the agent's own initiative:
@@ -405,7 +405,7 @@ and being asked to make a change is not permission to open one either.
 1. Branch from the latest `main`: `<type>/<short-slug>`, e.g.
    `fix/animated-webp-upload`, `feat/passkey-signin`.
 2. Commit only on that branch. `main` never receives direct commits.
-3. Push the branch when the work is ready — and stop there.
+3. Push the branch when the work is ready and stop there.
 4. Open the PR against `main` with `gh pr create` only after the owner
    confirms the branch is done. The body describes the change, the affected
    contract, and the checks run.
@@ -414,7 +414,7 @@ and being asked to make a change is not permission to open one either.
    never force-push `main`.
 7. Delete the merged branch.
 
-**Exception — you ask for it.** A direct commit/push to `main` is allowed
+**Exception: you ask for it.** A direct commit/push to `main` is allowed
 only when you explicitly ask for one in the session (for example "push this
 to main"). That request is the authorization; the agent never decides on its
 own that a direct push is warranted. When it happens:
@@ -440,7 +440,7 @@ urgent it feels.
 ## 14. Dependencies and Tooling
 
 - **Package manager:** bun (`packageManager` in `package.json`). Always use `bun` not `npm`/`yarn`/`pnpm`.
-- **Lockfile:** `bun.lock` — committed to the repo.
+- **Lockfile:** `bun.lock`, committed to the repo.
 - **Add dependency:** `bun add <package>` (prod) or `bun add -d <package>` (dev).
 - **Linter/Formatter:** Biome 2.6.3. Config: `biome.json`.
 - **Type checker:** `tsc` with `strict: true`. Config: `tsconfig.json`.
@@ -448,7 +448,7 @@ urgent it feels.
 - **Runtime:** Next.js 16.4.3 with Turbopack dev server (`>=16.4.1` is the
   security floor: the patched line carrying the October 2026 RCE/DoS fixes),
   React 19.3.1, `sharp >=0.35.5`. Config: `next.config.ts`.
-  `serverActions.bodySizeLimit` is `'10mb'` — the upload contract (10 MB max
+  `serverActions.bodySizeLimit` is `'10mb'`, the upload contract (10 MB max
   for images and PDFs) is enforced client-side (`useFileUpload maxSizeMB`),
   server-side (`MAX_UPLOAD_SIZE_BYTES` in `src/utils/cms/validation.ts`) and
   at the framework layer. `happy-dom 21.0.4` backs the DOM test environment.
@@ -462,14 +462,14 @@ urgent it feels.
   Full list in `.env.local.example`.
 - **Local values live in the Vercel project's Development environment**, pulled
   with `vercel env pull` (it merges: keys the target defines are overwritten,
-  local-only keys are kept). `.env.development.local` — loaded before
-  `.env.local`, ignored by `next build`/`next start` — is the guard against
+  local-only keys are kept). `.env.development.local` is loaded before
+  `.env.local`, ignored by `next build`/`next start`, is the guard against
   pulling another environment: `--environment=production` overwrites
   `WEBSITE_REVALIDATION_URL` with the deployed origin and drops
   `NEXT_PUBLIC_SUPABASE_DB_SCHEMA`, after which `src/config/shared.ts` falls back
   to `public` and every local edit writes production content. With the deployed
   revalidation origin, a local edit purges production's cache while the local
-  public site keeps serving the pre-edit render — the symptom is a CMS value
+  public site keeps serving the pre-edit render. The symptom is a CMS value
   that appears not to be used at all.
 - **Database verification:** read-only `bun run db:dev:check [--scope dev_staging]`
   (`src/utils/cms/devMigrations.ts`;
@@ -494,7 +494,7 @@ urgent it feels.
   `cms_lookup_current_user(p_schema)`, `is_admin_user`, last-superadmin
   trigger) and mirrors only the CHECK + trigger in `dev_staging`. Apply it
   manually FIRST, then deploy the matching code, then bootstrap exactly one
-  named identity by SQL `id` subselect — never `where role='admin'`, which
+  named identity by SQL `id` subselect, never `where role='admin'`, which
   would promote every admin. The trigger's advisory transaction lock keeps
   two concurrent demotions from both passing. No migration promotes anyone.
 - **Deployment:** Vercel with Next.js framework preset. Build output: `.next/`.
@@ -513,19 +513,19 @@ urgent it feels.
   modifying files, committing, or switching branches. Never silently default
   to `staging`, `main`, or a feature branch; do not ask again once the user
   has specified. (§13.1)
-- **Never commit or push directly to `main`.** Work on a branch and open a PR — the only exception is a direct push you explicitly asked for in the session (§13.1).
+- **Never commit or push directly to `main`.** Work on a branch and open a PR. The only exception is a direct push you explicitly asked for in the session (§13.1).
 - **Never open a PR, or merge one, without the owner's go-ahead.** A pushed branch is not a PR request; wait for confirmation (§13.1).
 - **Never add a `'use server'` directive inside a file that also has `'use client'`.** These directives are mutually exclusive at the file level.
 - **Never import server-only modules (like `next/headers`, `next/cache`) into client components.** Keep server and client code separated. Client-safe contracts live in `src/libs/cms/mutationResult.ts`, `src/utils/cms/roles.ts`, `src/utils/cms/fileSignatures.ts` and route/validation utils.
 - **Never use `console.log` in production paths.** Use `console.error` for server-side error logging (invitation/revalidation failures are logged with event/identifier context).
 - **Never define React component state inline in the JSX render path.** Use Zustand stores for shared state, `useState`/`useReducer` for local state.
-- **Never add a dependency with npm/yarn/pnpm** — always use `bun add`.
+- **Never add a dependency with npm/yarn/pnpm**. Always use `bun add`.
 - **Never export a component as default** unless it is a Next.js page or layout file. Use named exports.
 - **Never delete a Storage object before its DB write has committed** (see §4). Storage cleanup after a commit is best-effort and never throws.
 - **Never write an upload to Storage before byte-signature/container validation.**
   `prepareImageUpload` and `uploadPdfBuffer` are the shared chokepoints; do not
   add an image/PDF path that bypasses them. The checks prove format and
-  completeness only — never describe them as malware or content scanning.
+  completeness only, never describe them as malware or content scanning.
 - **Never add a password credential, password login or password limiter.**
   Invitation confirmation ends at passkey enrollment; existing users sign in
   with GitHub OAuth or a passkey.
@@ -537,7 +537,7 @@ urgent it feels.
   header.** Production OAuth callbacks and all invite redirects use
   `CMS_PUBLIC_URL` (the invitation helper validates it as a bare http(s)
   origin); development OAuth is the only request-origin fallback.
-- **Account deletion owns its navigation in the Server Action** — `deleteMyAccount`
+- **Account deletion owns its navigation in the Server Action**: `deleteMyAccount`
   redirects to the canonical `/login` after the commit, and the client treats
   the `NEXT_REDIRECT` rejection as control flow (`deleteAccount.test.ts`).
 
@@ -545,8 +545,8 @@ urgent it feels.
 
 ## This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+This version has breaking changes: APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+This block is written and re-added by `next dev`. Verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
