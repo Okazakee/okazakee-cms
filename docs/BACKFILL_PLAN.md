@@ -61,7 +61,7 @@ post id ascending, then locale (EN, IT).
 | `blockers` | Human-readable reasons; empty for non-blocked entries |
 
 Hashing, byte size, the 1 MiB limit and the canonical key builder all come from
-`src/libs/cms/storage/bodyContent.ts` (`prepareBodyContent`, `bodyContentPath`) —
+`src/libs/cms/storage/bodyContent.ts` (`prepareBodyContent`, `bodyContentPath`):
 the planner re-implements none of them, and never normalizes Markdown: the exact
 UTF-8 bytes are the identity, so Unicode, CRLF and trailing whitespace are
 preserved verbatim. Image URLs are never rewritten; this is not an image
@@ -73,18 +73,18 @@ migration.
 |---|---|
 | Legacy body non-empty, pointer NULL | `UPLOAD_AND_POINT` |
 | Legacy body non-empty, pointer already equals the body hash | `ALREADY_CURRENT` |
-| Legacy body empty (`null`/`''`) and pointer NULL | `SKIP_EMPTY` — no empty object is invented |
-| Legacy body empty **and** a pointer is set | `BLOCKED` — a pointer to content that is gone |
-| Pointer owned by this entity/id/locale but a different hash | `BLOCKED` — pointer/body disagreement; never silently overwritten |
-| Pointer naming another post, another locale, another entity or a non-canonical file | `BLOCKED` — ownership check |
-| Body over 1 MiB | `BLOCKED` — limit from the shared contract |
-| Duplicate `(kind, postId, locale)` rows | `BLOCKED` — ambiguous migration |
+| Legacy body empty (`null`/`''`) and pointer NULL | `SKIP_EMPTY`: no empty object is invented |
+| Legacy body empty **and** a pointer is set | `BLOCKED`: a pointer to content that is gone |
+| Pointer owned by this entity/id/locale but a different hash | `BLOCKED`: pointer/body disagreement; never silently overwritten |
+| Pointer naming another post, another locale, another entity or a non-canonical file | `BLOCKED`: ownership check |
+| Body over 1 MiB | `BLOCKED`: limit from the shared contract |
+| Duplicate `(kind, postId, locale)` rows | `BLOCKED`: ambiguous migration |
 | `postId` not a positive integer | `BLOCKED` |
 
 ## Read-only guarantees
 
 - The database dependency is a structurally narrowed type exposing only
-  `from(table).select(columns).order(column)` — a mutation is not expressible
+  `from(table).select(columns).order(column)`: a mutation is not expressible
   through it. The CLI never constructs a Storage client at all.
 - Unit tests drive the whole dry run through a deliberately wider fake client
   whose `insert`/`update`/`delete`/`upsert`/`remove`/`upload`/`download` methods
@@ -124,13 +124,13 @@ the row still holds the exact body this object was built from"*.
 
 Two viable shapes:
 
-1. **PostgREST single statement** — `PATCH` with filters
+1. **PostgREST single statement**: `PATCH` with filters
    `id = :id AND body_<locale>_path IS NULL AND body_<locale> = :expectedBody`
    becomes one `UPDATE ... WHERE ...` in Postgres, which is atomic, and a
    returned-row count of `0` means the CAS lost. Limitation: `:expectedBody` in
    the query string is the full Markdown (up to ~23 KB observed), which is
    fragile across URL-length limits and proxies.
-2. **Scoped dev-only SQL function** (recommended) —
+2. **Scoped dev-only SQL function** (recommended):
    `dev_backfill_body_pointer_cas(p_kind, p_id, p_locale, p_expected_sha256, p_new_path)`,
    `SECURITY DEFINER`, executing one `UPDATE` guarded by
    `encode(sha256(convert_to(body_<locale>, 'UTF8')), 'hex') = p_expected_sha256`
@@ -156,7 +156,7 @@ CMS user yields a **new** key instead of a duplicate logical migration.
 
 An upload failure must leave the pointer untouched (the queue advances only
 after a verified object exists). A lost CAS is reported distinctly from a
-successful upload — `uploaded_object_pointer_stale` rather than `migrated` — and
+successful upload (`uploaded_object_pointer_stale` rather than `migrated`), and
 any object left behind by that path is recorded as an orphan in the run report.
 Orphans are tracked, never deleted blindly: a separate, explicitly authorized
 cleanup decides.
@@ -164,8 +164,8 @@ cleanup decides.
 ### Rollback
 
 Per entry, remember `previousPath` (usually NULL). Rollback restores it with the
-same CAS discipline — *"set `body_<locale>_path` back to `previousPath` only if
-the current value is still the key this run installed"* — so content a CMS user
+same CAS discipline (*"set `body_<locale>_path` back to `previousPath` only if
+the current value is still the key this run installed"*), so content a CMS user
 changed after the migration is never rewound, and the legacy column (the source
 of truth on rollback) is never touched. Objects are deleted only when no row and
 no pointer references them (verified by query) and when they were created by
@@ -176,8 +176,8 @@ this run.
 A direct backfill emits no CMS mutation event, so after any pointer change the
 executor must send the signed invalidation for the affected post detail:
 `post:<kind>:<id>` (e.g. `post:blog:23`). List tags (`blog`, `posts`) are only
-needed if a change becomes visible on a list surface — body Markdown does not
-appear there — so detail tags alone are sufficient. After invalidation the
+needed if a change becomes visible on a list surface (body Markdown does not
+appear there), so detail tags alone are sufficient. After invalidation the
 executor must confirm the public site actually reads Storage (request evidence:
 a `GET .../storage/v1/object/website-content-dev/<kind>/<id>/<locale>/<sha>.md`
 returning `text/markdown`), not merely that the page renders.
@@ -190,7 +190,7 @@ returning `text/markdown`), not merely that the page renders.
 > historical; the DEV planner remains in use.
 
 `src/libs/cms/storage/prodBackfillPlan.ts` is the production twin of this
-planner — the same classification, ordering, duplicate detection, summary
+planner: the same classification, ordering, duplicate detection, summary
 arithmetic and manifest digest (shared through `backfillPlan.ts` and
 `backfillApply.manifestDigest`), with the values from the shared environment
 descriptor (`src/libs/cms/storage/backfillEnvironment.ts`: `public`,
@@ -209,10 +209,10 @@ Exit codes and the JSON shape match the DEV planner (`0` clean, `1` blockers,
 `2` invalid usage, `3` environment/project gate, `4` read failure), plus three
 production-only fields:
 
-- `mode` — `inventory` or `manifest`, and `modeSource` (`argument`/`flag`);
-- `digestKind` — `inventory-bodies-only` or `executable-manifest`. **Only the
+- `mode`: `inventory` or `manifest`, and `modeSource` (`argument`/`flag`);
+- `digestKind`: `inventory-bodies-only` or `executable-manifest`. **Only the
   executable manifest digest may be passed to `--apply --confirm-digest`**;
-- `baseline` — `blogRows`, `portfolioRows`, `posts`, `nonemptyBodies`,
+- `baseline`: `blogRows`, `portfolioRows`, `posts`, `nonemptyBodies`,
   `totalSourceBytes` (exact UTF-8 bytes) and the projection actually read.
 
 ### Two operating states, one projection rule
@@ -220,7 +220,7 @@ production-only fields:
 1. **`inventory`** runs BEFORE the additive schema is installed. It projects
    exactly `id,body_en,body_it`, so it never names a column that does not exist
    yet, and reports the production baseline. A missing pointer column is not a
-   failure here — the inventory cannot refer to one.
+   failure here: the inventory cannot refer to one.
 2. **`manifest`** runs after the columns exist. It adds the pointers to the
    projection and classifies every entry: `ALREADY_CURRENT`, `UPLOAD_AND_POINT`
    (pending) or `BLOCKED` (conflicted: a non-canonical pointer, a pointer/body
@@ -232,6 +232,6 @@ explicitly on the command line. The flag is a deployment *assertion*: with it se
 and the columns absent, the manifest read fails loudly instead of planning
 against columns that are not there.
 
-Production always reads its OWN rows — the DEV manifest is never reused, and a
+Production always reads its OWN rows: the DEV manifest is never reused, and a
 digest computed from a pointer-free (inventory) view can never authorize an
 apply.
