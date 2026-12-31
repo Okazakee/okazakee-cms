@@ -1,4 +1,4 @@
-# Legacy Markdown retirement — release and recovery plan
+# Legacy Markdown retirement: release and recovery plan
 
 Target architecture: PostgreSQL holds post metadata and the canonical
 content-addressed pointers only; Supabase Storage (`website-content`) is the sole
@@ -24,7 +24,7 @@ clean.
 
 Reordering is not a matter of taste here. The rule is: **at every point the deployed
 code satisfies the live schema, and no deployed statement names a column that does
-not exist.** That needs three movements, not two — the constraint is relaxed *before*
+not exist.** That needs three movements, not two: the constraint is relaxed *before*
 the code stops writing, and the column is dropped only *after* nothing writes it.
 
 1. **Deploy the two application revisions** (CMS from `retire-legacy-bodies`, WS from
@@ -43,15 +43,15 @@ the code stops writing, and the column is dropped only *after* nothing writes it
    change that lets the code stop writing `body_en` while the column still exists.
 5. **Deploy the same revisions again with the compatibility shim off.** With the
    shim off, the application names `body_en` in no projection, filter, insert or
-   update any more — it is already column-agnostic — so a nullable column is simply
+   update any more (it is already column-agnostic), so a nullable column is simply
    never written and the write path is unchanged (see the shim-off guarantee below).
 6. **Verify**: create and save a post in the CMS; the new rows leave `body_en` NULL,
    every page still renders from Storage, and no write error names the legacy column.
 7. **Apply the contraction** (`prod_legacy_body_retirement.sql`, below) in one
    transaction.
 8. **Verify** and run the production smoke tests.
-9. **Delete the shim** in a follow-up revision — pure code cleanup now that nothing
-   writes the column and the column is gone (done) — then apply the GC for the two
+9. **Delete the shim** in a follow-up revision (pure code cleanup now that nothing
+   writes the column and the column is gone; done), then apply the GC for the two
    known leftovers.
 
 Why not the obvious shorter order (drop the column, remove the shim afterwards)? It
@@ -76,18 +76,18 @@ pointers only. Step 4 changes no read (it is catalog-only); step 7 removes only
 columns no read names and needs, as before, one brief ACCESS EXCLUSIVE lock per table
 with no table rewrite.
 
-## The compatibility shim (step 1 → step 5 only — now deleted)
+## The compatibility shim (step 1 → step 5 only; now deleted)
 
 While `body_en` was still `NOT NULL` on both production tables, creation and updates
 would have failed if nothing wrote it. A temporary compatibility shim, gated by a
 dedicated environment flag (default **on**, off only when exactly `false`), wrote the
-placeholder `[content moved to object storage]` into `body_en` only — never Markdown,
+placeholder `[content moved to object storage]` into `body_en` only, never Markdown,
 never `body_it`. The flag was flipped off at step 5, *after* step 4 made the column
 nullable and *before* step 7 dropped it; the shim module and its flag were deleted at
 step 9, together with the columns.
 
 **Shim-off guarantee.** With the shim off, the helper returned `{}`, so no INSERT and
-no UPDATE carried a `body_en` field at all — the app is agnostic to the column being
+no UPDATE carried a `body_en` field at all: the app is agnostic to the column being
 nullable, and equally agnostic to it being gone. That is what made step 7 a pure
 schema contraction with no coordinated deployment, and it is still pinned by tests:
 the create and EN-edit cases in `src/app/actions/cms/sections/storageOnlyWrite.test.ts`
@@ -99,7 +99,7 @@ The shim was the only place in the application that named `body_en` on a write;
 `body_en` also appears as the CMS editor's request-payload key for the English body,
 which is a form field name (consumed before the row payload is built, and stripped from
 it by `stripRetiredBodyColumns`), not a database column reference. Do not "fix" those
-field names to remove the column dependency — the dependency is already zero.
+field names to remove the column dependency: the dependency is already zero.
 
 ## Fresh backup (step 3, required before the contraction)
 
@@ -127,13 +127,13 @@ run) alongside `manifest.json` and `SHA256SUMS`; record the `SHA256SUMS` hash ou
 A fresh **pre-contraction** snapshot must capture Storage's authoritative bytes and the
 pointers, not the legacy text alone: legitimate edits between step 3 and step 7 change the
 objects and pointers, so a legacy-only backup would restore stale content. Do **not** treat
-the historical `275 670`-byte legacy total as a requirement — compare against the artifact's
+the historical `275 670`-byte legacy total as a requirement: compare against the artifact's
 own manifest and the live pointers and report any drift rather than forcing the old number.
 
 Take that snapshot with the explicit post-shim mode, which records
 `kind: storage-authoritative` in its manifest and treats the shim placeholder in the legacy
 columns as the expected state (an informational finding, plus a placeholder count) instead of
-an error — the pointer + object pairs stay the authoritative content and every one of them
+an error: the pointer + object pairs stay the authoritative content and every one of them
 must still be captured and hash to its own key:
 
 ```bash
@@ -169,7 +169,7 @@ it twice is a no-op.
 It exists so that the shim can be switched off at step 5 while the column is still
 there: without it, the only way to stop writing `body_en` would be to drop the column
 first, and every revision that still wrote it would then fail. It is **individually
-reversible** — `alter table … alter column body_en set not null` — but only while no
+reversible** (`alter table … alter column body_en set not null`), but only while no
 row holds NULL, which is true right up to the first insert or EN body save performed
 by the shim-off revision. Rehearse that reversal on a scratch database as part of the
 GO/NO-GO, before the shim-off deployment.
@@ -200,45 +200,45 @@ The CAS functions go first because they are the only database objects that read 
 legacy columns, and no operational path calls them any more. Preserved: the four
 canonical pointer CHECK constraints, the nullable pointer columns, the private
 bucket and the `website_content_body_read` RLS policy. The pointer columns stay
-**nullable** — creation needs the row id before the canonical path can exist.
+**nullable**: creation needs the row id before the canonical path can exist.
 
 Impact: a brief ACCESS EXCLUSIVE lock on the two content tables while the columns
 are dropped; no table rewrite for `DROP COLUMN`. The public read path is unaffected
 because it never selects the dropped columns.
 
-## Execution record — 2026-10-19 (completed)
+## Execution record: 2026-10-19 (completed)
 
 The retirement above was executed in production in this order, each step gated on
 the previous one:
 
-1. **Code first** — CMS PR #3 (`d0034c80`) and WS PR #30 (`4e21064`) deployed; both
+1. **Code first**: CMS PR #3 (`d0034c80`) and WS PR #30 (`4e21064`) deployed; both
    apps verified Storage-only (`24/24` visible pages 200, `10/10` hidden 404).
    Hotfix `922fcc2` (`dpl_4M2epCxWBt9tYyRgHLoAUoAQznCJ`) fixed the CMS editor
    hydration regression (the DEV-only lazy-body gate made production open empty
    editors after the legacy columns stopped being written).
-2. **Fresh snapshot** — `prod-legacy-bodies-2026-10-19T08-44-45-546Z-c91ac37ee228`,
+2. **Fresh snapshot**: `prod-legacy-bodies-2026-10-19T08-44-45-546Z-c91ac37ee228`,
    kind `storage-authoritative`: 18 rows, 36 pointers, 36 objects captured, 0
    missing, `complete=true`; sums `a30a1dfc…`; restoration rehearsed against this
    artifact in scratch Postgres.
-3. **Preliminary nullability** — `prod_legacy_body_en_drop_not_null.sql`
+3. **Preliminary nullability**: `prod_legacy_body_en_drop_not_null.sql`
    (`adddf76e…`), catalog-only, 0 NULL rows afterwards.
-4. **Shim off** — `CMS_LEGACY_BODY_EN_SHIM=false`, CMS redeployed; the authenticated
+4. **Shim off**: `CMS_LEGACY_BODY_EN_SHIM=false`, CMS redeployed; the authenticated
    CMS validation (post 20: create, EN/IT reload, EN-only edit producing a new
    immutable object while the IT pointer stayed unchanged, metadata edits, both
    legacy columns NULL) confirmed the contract.
-5. **Contraction** — `prod_legacy_body_retirement.sql` (`d0822c5b…`) applied
+5. **Contraction**: `prod_legacy_body_retirement.sql` (`d0822c5b…`) applied
    atomically: the two obsolete CAS functions and the four legacy columns dropped.
-6. **Post-contraction** — 0 legacy columns, 4 pointer columns, 4 CHECKs, 0 CAS
+6. **Post-contraction**: 0 legacy columns, 4 pointer columns, 4 CHECKs, 0 CAS
    functions, 18 posts, 36 pointers, 0 missing referenced objects, bucket private
    with its RLS policy, `24/24` visible pages clean, `12/12` hidden routes 404
    (including post 20), DEV untouched at 34/34.
-7. **Shim removed** — `legacyBodyEnShim.ts`, its flag and the now-dead
+7. **Shim removed**: `legacyBodyEnShim.ts`, its flag and the now-dead
    `CMS_BODY_DUAL_WRITE_ENABLED` / `CMS_BODY_STORAGE_READ_ENABLED` /
    `WS_BODY_STORAGE_READ_ENABLED` configuration are being retired in the follow-up
    revision; `CMS_BODY_POINTER_COLUMNS` and the obsolete production backfill CLIs
    were removed in the follow-up revision (retired 2026-10-19).
 
-**Unreferenced objects at completion: 3** — the two `portfolio/27` orphans and the
+**Unreferenced objects at completion: 3**: the two `portfolio/27` orphans and the
 EN object superseded by the post-20 edit. Their 14-day retention has not elapsed;
 GC must not run before it. Post 20 itself remains, hidden, for the operator to
 delete through the CMS once satisfied.
@@ -248,7 +248,7 @@ delete through the CMS once satisfied.
 | Scenario | Action |
 |---|---|
 | Problem found **before** step 4 | Redeploy the previous (shim-on) revision. Nothing destructive has happened and the schema is unchanged. |
-| Problem found **in steps 4–6** (column nullable; shim off from step 5) | Redeploy the shim-on revision — the column is still there and still writable — and, if the original constraint must return, `alter table … alter column body_en set not null` while no row holds NULL. No backup needed: these steps change no data. |
+| Problem found **in steps 4–6** (column nullable; shim off from step 5) | Redeploy the shim-on revision (the column is still there and still writable) and, if the original constraint must return, `alter table … alter column body_en set not null` while no row holds NULL. No backup needed: these steps change no data. |
 | Problem found **after** step 7 | The dropped columns are gone permanently. A legacy-code rollback is **NOT safe on its own**: the old revision reads and writes `body_en`/`body_it`, which no longer exist, so every post read and write fails. Recovery needs BOTH halves, in this order: re-add nullable columns (`alter table … add column body_en text, add column body_it text`), restore their values from the verified backup artifact, and only then deploy the legacy revision. Storage objects and pointers are the authoritative content and are untouched by the contraction. |
 | Bad Storage object suspected | Do **not** delete objects. Reconstruct from the objects themselves; the pointers and objects are consistent by construction (the backfill verified every object byte-for-byte). |
 | Orphan cleanup went wrong | The GC only ever deletes unreferenced canonical `.md` objects after a retention window and a re-check; restore from the pre-GC backup if needed. |
@@ -256,7 +256,7 @@ delete through the CMS once satisfied.
 Rollback limitation to state plainly: **after step 7, reverting to a legacy application
 revision requires reconstructing the dropped schema and restoring coherent body values from
 the backup first.** A code rollback alone leaves a revision naming columns that no longer
-exist; a data rollback alone leaves no code that needs them — neither half is sufficient.
+exist; a data rollback alone leaves no code that needs them; neither half is sufficient.
 The CP-2 CAS rollback plan restores *pointers* and can never restore dropped column contents.
 Steps 4–6 carry no such limitation: they change no data, and the constraint can be restored
 while no row holds NULL.
@@ -272,7 +272,7 @@ collect the two `portfolio/27` orphans early: pass **no** `--retention-days` arg
 deletion candidate once its own age at least equals the window in force (default 14
 days); a shorter window only makes the tool delete something the window exists to
 protect. A dry run may legitimately use `--retention-days=0` to inspect the full
-collectable set, but an apply below the 1-day floor is refused outright by the CLI —
+collectable set, but an apply below the 1-day floor is refused outright by the CLI,
 so that inspection value can never arm a delete.
 
 The two `portfolio/27` objects are the only current candidates, and they are
@@ -289,6 +289,6 @@ references.
 - [ ] Shim-off revision deployed only after the nullability step and verified: new rows leave `body_en` NULL, creation and saves work, and no write names the legacy column.
 - [ ] Running revision re-checked as shim-off immediately before the contraction.
 - [ ] Contraction SQL re-checked against the live schema (4 columns, 2 functions).
-- [ ] Dry run still reports 34 references, 0 missing objects, and only the two known orphans as candidates — with no shortened retention window.
+- [ ] Dry run still reports 34 references, 0 missing objects, and only the two known orphans as candidates, with no shortened retention window.
 - [ ] Recovery procedure rehearsed on a scratch database.
 - [ ] Explicit approval recorded for the destructive step.

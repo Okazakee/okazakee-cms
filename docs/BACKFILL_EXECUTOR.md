@@ -7,8 +7,8 @@ been applied.**
 
 Companion documents:
 
-- `docs/BACKFILL_PLAN.md` — the read-only planner (Phase 11A) and the plan format.
-- `supabase/review/dev_markdown_backfill_cas.sql` — the staged, unapplied CAS SQL.
+- `docs/BACKFILL_PLAN.md`: the read-only planner (Phase 11A) and the plan format.
+- `supabase/review/dev_markdown_backfill_cas.sql`: the staged, unapplied CAS SQL.
 
 ## Files
 
@@ -134,7 +134,7 @@ nothing. Neither function ever writes `body_en` / `body_it`.
 2. prepare the canonical immutable object from that committed text;
 3. upload with `upsert: false`, or byte-verify the identical existing key;
 4. download the object and verify exact bytes **and** the SHA-256;
-5. atomic CAS (guards above) — never from a stale read;
+5. atomic CAS (guards above), never from a stale read;
 6. re-read the committed pointer to confirm the switch;
 7. group by post and send **one** signed revalidation event per post.
 
@@ -166,14 +166,14 @@ resumed run neither re-uploads nor claims objects it did not create.
 
 Append-only JSONL, outside the repository. Each entry gets an `intent` record
 **before** any upload and a terminal `outcome` record **after** the committed
-state was observed — so an interruption can only ever leave an intent without an
+state was observed, so an interruption can only ever leave an intent without an
 outcome, never an apparent success. Reads are explicitly UTF-8 (a missing file
 is a new journal; `EACCES`/`EIO` propagate), and each record is appended with a
 single write whose byte count is verified, then `fsync`ed, so a crash can only
 truncate the FINAL line. That torn tail is reported and discarded, never treated
 as a completed record; malformed complete lines and conflicting records make the
 journal untrustworthy, which refuses both resume and rollback. Records hold ids,
-keys, hashes, status codes and timestamps only — never Markdown, credentials or
+keys, hashes, status codes and timestamps only: never Markdown, credentials or
 session material.
 
 Identity is `runId + manifestDigest + kind + postId + locale + intendedPath`, so
@@ -182,7 +182,7 @@ an outcome can never complete another run's or another manifest's intent.
 Apply requires an explicit `BACKFILL_JOURNAL_PATH` (absolute, outside the repo,
 owner-only). `--new-run` refuses while the journal holds an unfinished run, and
 `--resume` refuses when the journal's unfinished run belongs to a different
-manifest — a resume is never silently reinterpreted. Resume re-reads the
+manifest: a resume is never silently reinterpreted. Resume re-reads the
 committed pointer and re-verifies the stored object bytes for every entry; the
 journal is an audit trail, never proof of a completed migration.
 
@@ -195,15 +195,15 @@ not counted as successful) and its attempt is journalled. `failed` **and**
 pending too (the run stopped after the CAS). `--resume` first retries every
 pending invalidation: it re-reads the committed pointer, requires it to still
 hold the migrated key, then sends one signed event per post. When the pointer
-moved on, the entry is recorded as `superseded` — whatever changed the row owns
-that cache — and a retry never uploads an object or writes a pointer.
+moved on, the entry is recorded as `superseded` (whatever changed the row owns
+that cache), and a retry never uploads an object or writes a pointer.
 
 ## Immutable execution manifest and resume
 
 A run records its **complete immutable manifest** in the journal *before the
 first mutation*: `runId`, the manifest digest, and one entry per unit of work
 (entity, id, locale, source SHA-256, size, destination, expected previous
-pointer). That record — never a digest recomputed from the current database — is
+pointer). That record (never a digest recomputed from the current database) is
 the run's identity. After the first pointer switch the planner would classify
 that entry `ALREADY_CURRENT` and derive a different digest, so a resume against
 a recomputed digest would reject an otherwise valid partial run.
@@ -222,7 +222,7 @@ a recomputed digest would reject an otherwise valid partial run.
   destination, otherwise attempted);
 - re-reads the committed legacy body, re-checks it against the recorded SHA-256,
   re-verifies stored object bytes, and still runs the atomic CAS with the
-  recorded previous pointer — so a CMS edit or a moved pointer is refused, never
+  recorded previous pointer, so a CMS edit or a moved pointer is refused, never
   overwritten;
 - retries the run's pending invalidations independently of any pointer work.
 
@@ -238,14 +238,14 @@ verification failure, journal write failure, a signed invalidation that is
 `failed` or `skipped`, an unexpected database state, or a missing
 credential/environment. On stop:
 
-1. no further entry is attempted — no upload, no CAS, no pointer write;
+1. no further entry is attempted: no upload, no CAS, no pointer write;
 2. the pointer switches already committed are preserved;
 3. the audit for everything observed is flushed (outcome and revalidation
    records), and the journal is never cleared;
 4. the report names the `stopped` entry and the `remaining` work;
 5. the exit code is nonzero, and nothing is rolled back or deleted.
 
-A stopped, partially migrated run is an acceptable state — silent continuation
+A stopped, partially migrated run is an acceptable state; silent continuation
 is not.
 
 ## Rollback
@@ -279,14 +279,14 @@ a pointer or an object.
 
 An object that exists without a committed pointer is reported in
 `orphanCandidates` (sorted, deduplicated) and left in place. The executor issues
-upload/download/read/RPC calls only — there is no delete path at all, and no
+upload/download/read/RPC calls only: there is no delete path at all, and no
 automatic destructive cleanup.
 
 ## Cache invalidation
 
 Reuses the existing signed contract (`src/libs/public-site/revalidation.ts` →
 `POST /api/internal/content-revalidate`), so tags stay derived from
-`getContentInvalidation` — `post:<kind>:<id>` plus the entity/list tags. EN and
+`getContentInvalidation`: `post:<kind>:<id>` plus the entity/list tags. EN and
 IT of one post are grouped into a single event per post. `sent` is recorded;
 `failed` keeps the entry visible as `REVALIDATION_FAILED` with the post listed in
 `revalidationPending` for a retry, because a switched pointer with a stale public
@@ -323,8 +323,8 @@ cache is incomplete work. Live invalidation was not performed in this phase.
 4. Run `--apply` with the explicit acknowledgement env var, the confirmed digest
    and the expected project reference; then verify the WS actually reads Storage
    for the switched posts (request evidence), and keep the journal.
-5. If a cutover must be undone, run the rollback CAS per entry — never a manual
-   pointer write.
+5. If a cutover must be undone, run the rollback CAS per entry, never a manual
+pointer write.
 
 ## Production executor and rollback (Phase 13, gates C3/C4)
 
@@ -377,7 +377,7 @@ keep their pinned values by deriving them from the DEV descriptor.
 ### Apply gates (checked in this order, before any mutation)
 
 1. `APP_ENV=production`, schema `public`, project
-   `mtvwynyikouqzmhqespl`, bucket `website-content`, server secret — checked
+   `mtvwynyikouqzmhqespl`, bucket `website-content`, server secret, checked
    BEFORE the first network or database call.
 2. `CMS_PROD_BACKFILL_APPLY_ACK=yes-apply-to-production-backfill`. Both the
    variable name and the value differ from DEV's, so `yes-apply-to-dev-staging`
@@ -390,7 +390,7 @@ keep their pinned values by deriving them from the DEV descriptor.
 5. `WEBSITE_REVALIDATION_URL` on an HTTPS origin listed verbatim in
    `CMS_PROD_REVALIDATION_ORIGINS` (comma-separated bare origins), on the exact
    route `/api/internal/content-revalidate`, plus `WEBSITE_REVALIDATION_SECRET`.
-   There is NO default origin — the DEV local-HTTP rules are never consulted for
+   There is NO default origin: the DEV local-HTTP rules are never consulted for
    production, so the tooling cannot invent a hostname.
 6. Readiness probes (all read-only): pointer columns present and every committed
    pointer canonical; both CAS functions answering their `__probe__` refusal
@@ -440,18 +440,18 @@ settles it).
 > deleted from the repository; the five files listed below no longer exist. The
 > list is kept as historical evidence of the Phase 13 suite.
 
-- `src/libs/cms/storage/backfillEnvironment.test.ts` — descriptor pinning, the
+- `src/libs/cms/storage/backfillEnvironment.test.ts`: descriptor pinning, the
   shared environment gate, the origin allowlist and both revalidation policies.
-- `src/libs/cms/storage/prodBackfillGates.test.ts` — the journal/endpoint/secret
+- `src/libs/cms/storage/prodBackfillGates.test.ts`: the journal/endpoint/secret
   gates and DEV-value cross-refusals.
-- `src/libs/cms/storage/prodBackfillPlan.test.ts` — inventory vs manifest, the
+- `src/libs/cms/storage/prodBackfillPlan.test.ts`: inventory vs manifest, the
   projection rule, conflicts, digest determinism, CLI exit codes.
-- `src/libs/cms/storage/prodBackfillReadiness.test.ts` — every readiness probe.
-- `src/utils/cms/prodBackfillCli.test.ts` — the full gate matrix, read-only
+- `src/libs/cms/storage/prodBackfillReadiness.test.ts`: every readiness probe.
+- `src/utils/cms/prodBackfillCli.test.ts`: the full gate matrix, read-only
   preflight/plan, resume, and spawned commands proving each refusal precedes the
   network.
 - `src/testing/sql/prodBackfillExecutor.test.ts` and
-  `prodBackfillRollback.test.ts` — real-Postgres (PGlite) fixtures carrying the
+  `prodBackfillRollback.test.ts`: real-Postgres (PGlite) fixtures carrying the
   reviewed production artifact, with injected Storage and signed invalidation:
   fully/partially/fully migrated states, edits before and after the switch,
   pointer clearing, metadata-only edits, missing/corrupt objects, wrong journal

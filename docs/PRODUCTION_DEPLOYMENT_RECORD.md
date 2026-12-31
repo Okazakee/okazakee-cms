@@ -1,4 +1,4 @@
-# Production cutover — deployment record (CP-1)
+# Production cutover: deployment record (CP-1)
 
 Durable, repository-side record of the Phase 14 CP-1 production infrastructure
 installation. It exists because that installation was deliberately performed
@@ -12,7 +12,7 @@ the provenance.
 |---|---|
 | Project | `mtvwynyikouqzmhqespl` |
 | Target schema | `public` (production) |
-| Companion schema | `dev_staging` (DEV — not touched by this installation) |
+| Companion schema | `dev_staging` (DEV, not touched by this installation) |
 | Supabase CLI | project-local `node_modules/supabase` (2.120.0); global 2.105.0 is fallback |
 | PostgreSQL | 17.6 |
 
@@ -92,7 +92,7 @@ The three ordering markers agree with the executed order (schema → bucket → 
   The pre-existing DEV policy is unchanged and cross-references nothing in
   production.
 - Legacy data intact: 17 rows, byte total **275 670**, planner inventory digest
-  `0ed666f425668578cb9249974865abdb54c52a89146049ec8f9247b0b63947ca` — identical to
+  `0ed666f425668578cb9249974865abdb54c52a89146049ec8f9247b0b63947ca`, identical to
   the approved CP-0 digest, i.e. all 34 bodies hash exactly as snapshotted.
 - Production still holds **0 populated pointers** and **0** Markdown objects.
 
@@ -129,12 +129,12 @@ The production schema is intentionally not represented in
 
 ## Related records
 
-- `docs/PRODUCTION_MARKDOWN_CUTOVER.md` — the operator runbook (D1–D6).
-- `docs/PRODUCTION_EVIDENCE_RECONCILIATION.md` — CP-0/CP-1 evidence reconciliation.
-- `docs/PRODUCTION_OPEN_WORK_REGISTER.md` — cumulative outstanding work.
+- `docs/PRODUCTION_MARKDOWN_CUTOVER.md`: the operator runbook (D1–D6).
+- `docs/PRODUCTION_EVIDENCE_RECONCILIATION.md`: CP-0/CP-1 evidence reconciliation.
+- `docs/PRODUCTION_OPEN_WORK_REGISTER.md`: cumulative outstanding work.
 
 
-## Phase 14 CP-2 / CP-3 — execution record
+## Phase 14 CP-2 / CP-3 execution record
 
 | Step | Result |
 |---|---|

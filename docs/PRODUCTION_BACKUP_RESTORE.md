@@ -20,9 +20,9 @@ own `kind` in `manifest.json`, so the two are never confused:
 | | `legacy-baseline` | `storage-authoritative` |
 |---|---|---|
 | when | **before** the shim-enabled CMS revision deploys | after it (and before the contraction) |
-| what it is the only copy of | the pre-shim English `body_en` text | — |
+| what it is the only copy of | the pre-shim English `body_en` text | not applicable |
 | the authoritative content | the legacy column values **and** the pointer/object pairs | the pointer/object pairs (Storage) |
-| a legacy value equal to the placeholder | **error**, `complete: false`, exit `1` — this run is too late to be a baseline | expected: informational finding + `counts.placeholders`, does not affect `complete` |
+| a legacy value equal to the placeholder | **error**, `complete: false`, exit `1`: this run is too late to be a baseline | expected: informational finding + `counts.placeholders`, does not affect `complete` |
 | a missing / unreadable / hash-mismatched object | error | **error**, `complete: false` |
 | completeness | no error findings | no error findings |
 | flag | (the default: no flag) | `--storage-authoritative` |
@@ -50,7 +50,7 @@ CMS_PROD_BACKUP_APPLY_ACK=yes-export-production-bodies \
 `--baseline-dir` is optional and read-only: it compares the new snapshot with the
 reference baseline and records every difference as an informational
 `baseline-drift` finding plus a `baseline` block in the manifest. Drift is
-**reported, never enforced** — a snapshot is judged on its own pointers/objects
+**reported, never enforced**: a snapshot is judged on its own pointers/objects
 and its own records, so the snapshot must not be required to reproduce a
 historical legacy-byte total (the baseline's `275670` bytes are context, not a
 threshold), and a post added, edited or deleted since the baseline never makes the
@@ -80,7 +80,7 @@ re-reading production.
 
 - it reads production **only** over PostgREST (post rows) and the Supabase
   **Storage API** (object bytes). There is no SQL in the module, no `COPY`, no
-  `storage.objects` access, and nothing is ever written into the project — not a
+  `storage.objects` access, and nothing is ever written into the project: not a
   row, not an object, not a bucket;
 - it captures every post's kind/id/visibility, the legacy `body_en`/`body_it`
   values, the committed canonical pointers, and the authoritative Storage bytes
@@ -100,7 +100,7 @@ re-reading production.
 A now-removed compatibility shim kept `body_en` `NOT NULL` until the contraction
 by writing the placeholder `[content moved to object storage]` into it on every
 create and update. **Any post saved by that revision has already lost its legacy
-English body as a column value** — no backup taken afterwards can recover the
+English body as a column value**: no backup taken afterwards can recover the
 pre-shim *text* from Postgres, only the Storage object the shim points at (which is
 why the post-shim snapshot is `storage-authoritative`: the object bytes are what
 the CMS renders, and they survive the contraction).
@@ -122,7 +122,7 @@ placeholder count, and does not affect completeness. Post-shim edits are safe to
 make before step 3: an edit writes the placeholder again, so the snapshot is
 still complete as long as each post's object is present and hashes to its key.
 The same placeholder in a `legacy-baseline` run is an error (`complete: false`,
-exit `1`) — a too-late run can never be mistaken for the baseline.
+exit `1`): a too-late run can never be mistaken for the baseline.
 
 ## Modes and flags
 
@@ -211,7 +211,7 @@ builds nothing and reads nothing.
   run is never written into, merged with or overwritten;
 - the directory is mode `0700` and every file mode `0600`;
 - `manifest.json` records the artifact's `kind` (`legacy-baseline` or
-  `storage-authoritative`) — the single field that tells the two artifact kinds
+  `storage-authoritative`): the single field that tells the two artifact kinds
   apart without reading the data; an artifact written before this field existed
   omits it and is by definition a `legacy-baseline`, which `--verify` and
   `--restore` read accordingly;
@@ -243,9 +243,9 @@ It checks three independent chains and reports one line per anomaly:
 
 1. every file named by `SHA256SUMS` re-hashed against it (this pins
    `manifest.json` itself);
-2. the file set against the manifest — a recorded file that is missing and a
+2. the file set against the manifest: a recorded file that is missing and a
    file recorded nowhere are both reported;
-3. the semantic level — every captured body re-hashed from `rows.jsonl` against
+3. the semantic level: every captured body re-hashed from `rows.jsonl` against
    the manifest's per-body hash and byte length, and every object re-hashed
    against both the manifest and the hash embedded in its own canonical key.
 
@@ -298,7 +298,7 @@ Why the asymmetry: a `legacy-baseline` artifact holds the pre-shim legacy text o
 every post as it was when the shim had not run, so it cannot rebuild the current
 content of a post that has been edited since; the `storage-authoritative`
 snapshot holds the pointer + object pair the CMS actually renders. Neither is
-"better" — but the wrong one must never be restored *by accident*, which is why
+"better", but the wrong one must never be restored *by accident*, which is why
 the default is the current, authoritative kind and the baseline needs an explicit
 acknowledgement (its `blocked` message says exactly that).
 
@@ -326,7 +326,7 @@ Then, with the target credentials:
 
 ```
 export CMS_BACKUP_RESTORE_URL="https://<ref>.supabase.co"
-export CMS_BACKUP_RESTORE_KEY="<server-side key — never printed, never logged>"
+export CMS_BACKUP_RESTORE_KEY="<server-side key, never printed, never logged>"
 
 # dry run first: verifies the artifact and prints exactly what would be written
 bun src/utils/cms/prodLegacyBodyBackup.ts --restore --backup-dir=<run dir>
@@ -369,7 +369,7 @@ Storage half as well, create a bucket in the scratch project and add
 immutably (`upsert: false`), read back and proved byte-for-byte, and the restore
 refuses if the artifact is missing any referenced object's bytes.
 
-### 3. Production recovery (manual, reviewed — never run from this command)
+### 3. Production recovery (manual, reviewed; never run from this command)
 
 The tool deliberately cannot write into a live content table. If the dropped
 columns have to be repopulated, do it deliberately, in one transaction, from the
@@ -418,17 +418,17 @@ not; `info` records an expected condition and does not.
 | `unaddressable-pointer` | error | a pointer that is not the canonical key for its own kind/id/locale |
 | `duplicate-pointer` | error | two owners reference one object key |
 | `body-missing-with-pointer` | warning | a committed pointer whose legacy column is NULL/empty; the object bytes are the only copy |
-| `body-object-mismatch` | warning | the legacy value is neither the placeholder nor the value the object holds (a post edited after the backfill, or a partially migrated row). In `storage-authoritative` mode the object is the content of record, so this is a review item, not a failure — the placeholder variant of this disagreement is not reported separately, because the placeholder finding already explains it |
+| `body-object-mismatch` | warning | the legacy value is neither the placeholder nor the value the object holds (a post edited after the backfill, or a partially migrated row). In `storage-authoritative` mode the object is the content of record, so this is a review item, not a failure: the placeholder variant of this disagreement is not reported separately, because the placeholder finding already explains it |
 | `visibility-unknown` | warning | `hidden` is NULL, so visibility is recorded as unknown |
 | `baseline-drift` | info | `--baseline-dir` was given and the capture differs from that reference (one entry listing every metric that moved). Reported, never enforced |
 
-An `object-missing` / `body-without-pointer` run still writes an artifact — the
-values that *are* reachable are captured and hashed — and names the gap in the
+An `object-missing` / `body-without-pointer` run still writes an artifact: the
+values that *are* reachable are captured and hashed, and names the gap in the
 manifest, so an incomplete artifact is never mistaken for a complete one.
 
 ## Artifacts taken on this branch
 
-The original, pre-shim `legacy-baseline` — captured before any deployment, and
+The original, pre-shim `legacy-baseline`: captured before any deployment, and
 **not** to be overwritten or regenerated:
 
 ```
@@ -479,13 +479,13 @@ baseline: runId=5487d7b75377 dir=… drift=none
 records that no post had been saved through the shim-enabled CMS when it was
 taken: the first post saved afterwards turns that count positive and adds one
 informational finding per placeholder, with no effect on completeness. This
-snapshot supersedes nothing — the baseline stays the artifact the pre-shim
+snapshot supersedes nothing; the baseline stays the artifact the pre-shim
 English text lives in, and this is the artifact the drop is recovered from.
 Record both `sha256sums-sha256` values in the deployment record.
 
 ## What this command never does
 
-- no SQL of any kind — rows come from PostgREST, object bytes from the Storage
+- no SQL of any kind: rows come from PostgREST, object bytes from the Storage
   API; there is no `COPY` and no `storage.objects` access;
 - never writes into the project: no insert, no update, no upload against
   production, no bucket creation;
@@ -509,7 +509,7 @@ out-dir/restore-target refusals (each proving no client was built), zero
 mutations in every dry run, manifest and per-body hash correctness, every
 finding kind, tamper detection in `--verify` (rewritten object, rewritten row
 payload, deleted file, extra file, rewritten manifest, missing artifact), the
-restore dry run/apply/failure paths, and the artifact-kind rules — the
+restore dry run/apply/failure paths, and the artifact-kind rules: the
 placeholder is an error in a `legacy-baseline` and an informational finding (with
 the placeholder count) in a `storage-authoritative` snapshot, a missing or
 corrupt object is still an error in both, a manifest without `kind` reads as a
